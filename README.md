@@ -1,12 +1,12 @@
 # PetForDesktop (Rust rewrite)
 
 <p align="center">
-  <img src="screenshots/climb.gif" width="640" alt="The fox climbs the side of a browser window and sits down on a line of text in it">
+  <img src="screenshots/cat_climb.gif" width="640" alt="A ginger cat climbs a terminal window on a desktop with a sunset wallpaper">
 </p>
 
-| Climbing (cat) | Picked up and thrown | Petting | Sleeping |
+| Climbing, then sitting on text | Picked up and thrown | Petting | Sleeping |
 |---|---|---|---|
-| <img src="screenshots/cat_climb.gif" width="240" alt="A ginger cat climbs a terminal window"> | <img src="screenshots/throw.gif" width="240" alt="The blue fox is picked up with the mouse and thrown onto a window"> | <img src="screenshots/pet.gif" width="200" alt="A click pets the fox and a heart appears"> | <img src="screenshots/sleep.gif" width="200" alt="A black cat curls up and sleeps"> |
+| <img src="screenshots/climb.gif" width="240" alt="The fox climbs the side of a browser window and sits down on a line of text in it"> | <img src="screenshots/throw.gif" width="240" alt="The blue fox is picked up with the mouse and thrown onto a window"> | <img src="screenshots/pet.gif" width="200" alt="A click pets the fox and a heart appears"> | <img src="screenshots/sleep.gif" width="200" alt="A black cat curls up and sleeps"> |
 
 <p align="center">
   <img src="screenshots/looks.gif" alt="Six looks walking: fox in orange, blue and arctic; cat in grey, ginger and black">
