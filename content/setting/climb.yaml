@@ -1,0 +1,22 @@
+Nodes:
+    ClimbNode:
+        name: climb
+        sprite: walk.png
+        sizeFactor: 2
+        tileCount: 8
+        framerate: 10
+        speed: 0.2
+        hop: 0.3
+        loop: true
+Transitions:
+    StartLeftClicTransition:
+        from: climb
+        to: [grab]
+    TouchScreenTopTransition:
+        from: climb
+        to: [air]
+    RandomDelayTransition:
+        from: climb
+        to: [air]
+        duration: 45000
+        interval: 10000
