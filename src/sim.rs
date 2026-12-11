@@ -2004,7 +2004,30 @@ mod tests {
     /// A mock desktop: a browser and a terminal made of plain shapes, and a taskbar.
     fn mock_desktop(s: &mut Fake) {
         let (w, h) = (s.w, s.h);
-        s.fill(0, 0, w, h, 0x00304A6E);
+        // a made-up wallpaper: an evening sky, a sun and two rows of hills
+        for y in 0..h {
+            let t = y as f32 / h as f32;
+            let mix = |a: u32, b: u32, t: f32| {
+                let ch = |s: u32| (((a >> s) & 255) as f32 * (1.0 - t) + ((b >> s) & 255) as f32 * t) as u32;
+                (ch(16) << 16) | (ch(8) << 8) | ch(0)
+            };
+            let sky = mix(0x00263A6B, 0x00E59A6E, (t * 1.3).min(1.0));
+            for x in 0..w {
+                let (dx, dy) = (x as f32 - 760.0, y as f32 - 150.0);
+                let far = 400.0 + 40.0 * ((x as f32) * 0.008).sin() + 20.0 * ((x as f32) * 0.021).sin();
+                let near = 470.0 + 35.0 * ((x as f32) * 0.006 + 1.0).sin();
+                let c = if (y as f32) > near {
+                    0x00203828
+                } else if (y as f32) > far {
+                    0x0045604A
+                } else if dx * dx + dy * dy < 45.0 * 45.0 {
+                    0x00FFE3A8
+                } else {
+                    sky
+                };
+                s.px[(y * w + x) as usize] = c;
+            }
+        }
         // browser: title bar with a tab, address bar, page blocks
         s.fill(70, 170, 470, 560, 0x00F4F4F4);
         s.fill(70, 170, 470, 200, 0x00DADCE0);
@@ -2013,7 +2036,7 @@ mod tests {
         s.fill(90, 211, 250, 217, 0x00C8CCD2);
         s.fill(90, 240, 300, 252, 0x00444C56);
         for (i, wdt) in [330, 290, 350, 240, 310].iter().enumerate() {
-            s.fill(90, 266 + i as i32 * 16, 90 + wdt, 272 + i as i32 * 16, 0x00B4BAC2);
+            s.fill(90, 266 + i as i32 * 16, 90 + wdt, 272 + i as i32 * 16, 0x00707884);
         }
         s.fill(90, 360, 250, 470, 0x00A9C8E8);
         s.fill(270, 360, 450, 470, 0x00E8C9A9);
@@ -2052,7 +2075,7 @@ mod tests {
     fn record_climb() {
         let looks = crate::looks::Looks::defaults();
         let assets = crate::render::Assets::load(&looks);
-        for seed in 1..60u32 {
+        for seed in 1..400u32 {
             let (mut g, mut s) = game(960, 600);
             g.sh.mons = vec![Mon { pos: (0, 0), size: (960, 600) }];
             mock_desktop(&mut s);
@@ -2071,7 +2094,9 @@ mod tests {
                 frames.push(c);
                 let p = &g.pets[0];
                 let feet = p.pos.y + p.size.y;
-                if landed_at.is_none() && p.grounded && !p.climbing && feet < 330.0 {
+                let cx = p.pos.x + p.size.x / 2.0;
+                // sitting on a line of text in the browser, not on its top
+                if landed_at.is_none() && p.grounded && !p.climbing && feet > 235.0 && feet < 470.0 && cx > 90.0 && cx < 460.0 {
                     landed_at = Some(f);
                 }
                 if landed_at.is_some_and(|l| f > l + 75) {
@@ -2087,7 +2112,7 @@ mod tests {
                 return;
             }
         }
-        panic!("no seed climbed onto a window");
+        panic!("no seed landed on a text line");
     }
 
 

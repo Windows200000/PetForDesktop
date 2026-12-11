@@ -1,7 +1,7 @@
 # PetForDesktop (Rust rewrite)
 
 <p align="center">
-  <img src="screenshots/climb.gif" width="640" alt="The fox walks along the taskbar, climbs the side of a browser window and lands on top of it">
+  <img src="screenshots/climb.gif" width="640" alt="The fox climbs the side of a browser window and sits down on a line of text in it">
 </p>
 
 | Climbing (cat) | Picked up and thrown | Petting | Sleeping |
@@ -12,7 +12,7 @@
   <img src="screenshots/looks.gif" alt="Six looks walking: fox in orange, blue and arctic; cat in grey, ginger and black">
 </p>
 
-The scenes above are drawn by the app's own simulation on a mock desktop (`cargo test --release record_ -- --ignored`, with `PFD_REC` set to an output folder).
+The scenes above are drawn by the app's own simulation on a mock desktop with a drawn wallpaper (`cargo test --release record_ -- --ignored`, with `PFD_REC` set to an output folder).
 
 A Rust rewrite of [PetForDesktop](https://github.com/Renardjojo/PetForDesktop) by Six Jonathan (Renardjojo): a small pet that lives on your desktop. It walks along windows and the taskbar, sleeps, can be picked up and thrown, and climbs the edges of windows and screens. It uses very little CPU while idle.
 
