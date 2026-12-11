@@ -1,5 +1,19 @@
 # PetForDesktop (Rust rewrite)
 
+<p align="center">
+  <img src="screenshots/climb.gif" width="640" alt="The fox walks along the taskbar, climbs the side of a browser window and lands on top of it">
+</p>
+
+| Climbing (cat) | Picked up and thrown | Petting | Sleeping |
+|---|---|---|---|
+| <img src="screenshots/cat_climb.gif" width="240" alt="A ginger cat climbs a terminal window"> | <img src="screenshots/throw.gif" width="240" alt="The blue fox is picked up with the mouse and thrown onto a window"> | <img src="screenshots/pet.gif" width="200" alt="A click pets the fox and a heart appears"> | <img src="screenshots/sleep.gif" width="200" alt="A black cat curls up and sleeps"> |
+
+<p align="center">
+  <img src="screenshots/looks.gif" alt="Six looks walking: fox in orange, blue and arctic; cat in grey, ginger and black">
+</p>
+
+The scenes above are drawn by the app's own simulation on a mock desktop (`cargo test --release record_ -- --ignored`, with `PFD_REC` set to an output folder).
+
 A Rust rewrite of [PetForDesktop](https://github.com/Renardjojo/PetForDesktop) by Six Jonathan (Renardjojo): a small pet that lives on your desktop. It walks along windows and the taskbar, sleeps, can be picked up and thrown, and climbs the edges of windows and screens. It uses very little CPU while idle.
 
 Windows only. It is a single exe with the original sprites built in.
@@ -34,3 +48,16 @@ Right-click a pet, or use the tray icon, for the menu. Your settings and edited 
 ## Credits and licence
 
 See [CREDITS.md](CREDITS.md). The original project, its sprites and its design are by Six Jonathan, under the MIT licence ([LICENSE](LICENSE)). The cat is by Zeenaz (CC0).
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Right-click menu](screenshots/menu.png) | ![Settings](screenshots/settings.png) |
+| ![Pets: up to three, each with its own look](screenshots/pets.png) | ![Animals and their pictures](screenshots/animals.png) |
+| ![Colour variants](screenshots/colours.png) | ![Pixel editor with the original fox as a guide](screenshots/pixel-editor.png) |
+| ![Speech bubbles and where they show](screenshots/bubbles.png) | ![Behaviour editor](screenshots/behaviour.png) |
+
+## Design decisions
+
+[DECISIONS.md](DECISIONS.md) lists the decisions behind this rewrite: what was asked for, in the owner's own words, and what was decided along the way.

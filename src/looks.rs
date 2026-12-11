@@ -69,6 +69,13 @@ impl Looks {
     }
 
     /// The saved looks; without a file, the built-in animals with their default variants.
+    /// The built-in looks with the default colour variants (ignores the saved ones).
+    pub fn defaults() -> Looks {
+        let mut l = Looks::builtin();
+        l.add_defaults();
+        l
+    }
+
     pub fn load() -> Looks {
         let Ok(text) = std::fs::read_to_string(path()) else {
             let mut l = Looks::builtin();

@@ -1965,6 +1965,325 @@ mod tests {
         }
     }
 
+    // ---------------------------------------------------------------- README animations ---
+    // `cargo test --release record_ -- --ignored` with PFD_REC=<folder>: writes PNG frames of the
+    // real simulation and sprites on a mock desktop (no real screen content), for the README GIFs.
+
+    fn rec_dir(name: &str) -> std::path::PathBuf {
+        let d = std::path::PathBuf::from(std::env::var("PFD_REC").unwrap_or_else(|_| "rec".into())).join(name);
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    /// Over the canvas (0x00RRGGBB) at (x, y): a pre-multiplied ARGB picture.
+    fn over(canvas: &mut [u32], cw: i32, ch: i32, x: i32, y: i32, w: i32, h: i32, src: &[u32]) {
+        for yy in 0..h {
+            for xx in 0..w {
+                let (cx, cy) = (x + xx, y + yy);
+                if cx < 0 || cy < 0 || cx >= cw || cy >= ch {
+                    continue;
+                }
+                let s = src[(yy * w + xx) as usize];
+                let a = s >> 24;
+                if a == 0 {
+                    continue;
+                }
+                let d = &mut canvas[(cy * cw + cx) as usize];
+                let mix = |sh: u32| (((s >> sh) & 255) + ((*d >> sh) & 255) * (255 - a) / 255).min(255) << sh;
+                *d = mix(16) | mix(8) | mix(0);
+            }
+        }
+    }
+
+    fn save_frame(dir: &std::path::Path, i: usize, canvas: &[u32], w: i32, h: i32) {
+        let rgba: Vec<u8> = canvas.iter().flat_map(|c| [(c >> 16) as u8, (c >> 8) as u8, *c as u8, 255]).collect();
+        crate::render::save_png(&dir.join(format!("f{i:04}.png")), w as usize, h as usize, &rgba).unwrap();
+    }
+
+    /// A mock desktop: a browser and a terminal made of plain shapes, and a taskbar.
+    fn mock_desktop(s: &mut Fake) {
+        let (w, h) = (s.w, s.h);
+        s.fill(0, 0, w, h, 0x00304A6E);
+        // browser: title bar with a tab, address bar, page blocks
+        s.fill(70, 170, 470, 560, 0x00F4F4F4);
+        s.fill(70, 170, 470, 200, 0x00DADCE0);
+        s.fill(80, 176, 200, 200, 0x00F4F4F4);
+        s.fill(80, 206, 460, 222, 0x00FFFFFF);
+        s.fill(90, 211, 250, 217, 0x00C8CCD2);
+        s.fill(90, 240, 300, 252, 0x00444C56);
+        for (i, wdt) in [330, 290, 350, 240, 310].iter().enumerate() {
+            s.fill(90, 266 + i as i32 * 16, 90 + wdt, 272 + i as i32 * 16, 0x00B4BAC2);
+        }
+        s.fill(90, 360, 250, 470, 0x00A9C8E8);
+        s.fill(270, 360, 450, 470, 0x00E8C9A9);
+        // terminal: dark, a few lines of text
+        s.fill(560, 300, 900, 560, 0x000C0C0C);
+        s.fill(560, 300, 900, 326, 0x003C3C3C);
+        for (i, (wdt, c)) in [(150, 0x0016C60C), (230, 0x00CCCCCC), (190, 0x00CCCCCC), (90, 0x0016C60C), (260, 0x00CCCCCC), (40, 0x0016C60C)].iter().enumerate() {
+            s.fill(572, 340 + i as i32 * 18, 572 + wdt, 348 + i as i32 * 18, *c);
+        }
+        // taskbar with a few icons
+        s.fill(0, 560, w, h, 0x00202020);
+        for i in 0..5 {
+            s.fill(400 + i * 34, 568, 424 + i * 34, 592, [0x004285F4, 0x00F4B400, 0x000F9D58, 0x00DB4437, 0x00888888][i as usize]);
+        }
+    }
+
+    fn draw_pet(canvas: &mut [u32], cw: i32, ch: i32, a: &crate::render::Assets, g: &Game) {
+        let p = &g.pets[0];
+        let Some(si) = p.anim.sheet else { return };
+        if let Some(pp) = &p.popup {
+            let (x, y, sz) = p.popup_rect(&g.sh);
+            let sz = sz as usize;
+            let mut b = vec![0u32; sz * sz];
+            a.blit_popup(&mut b, sz, pp.fg);
+            over(canvas, cw, ch, x as i32, y as i32, sz as i32, sz as i32, &b);
+        }
+        let (dw, dh) = (p.size.x as usize, p.size.y as usize);
+        let sh = &p.sheets[si];
+        let mut b = vec![0u32; dw * dh];
+        a.blit(&mut b, dw, dh, &sh.file, sh.tile_count as usize, p.anim.index as usize, !p.side_right, if p.climbing { Some(p.climb_side) } else { None }, p.style);
+        over(canvas, cw, ch, p.pos.x as i32, p.pos.y as i32, dw as i32, dh as i32, &b);
+    }
+
+    #[test]
+    #[ignore]
+    fn record_climb() {
+        let looks = crate::looks::Looks::defaults();
+        let assets = crate::render::Assets::load(&looks);
+        for seed in 1..60u32 {
+            let (mut g, mut s) = game(960, 600);
+            g.sh.mons = vec![Mon { pos: (0, 0), size: (960, 600) }];
+            mock_desktop(&mut s);
+            g.pets[0].set_position(v2(500.0, 400.0));
+            run(&mut g, &mut s, 1.5);
+            g.sh.rng = Rng::new(seed * 4241);
+            g.pets[0].set_paused(&mut g.sh, false);
+            g.pets[0].request_plan(false);
+            let mut frames: Vec<Vec<u32>> = Vec::new();
+            let mut landed_at = None;
+            for f in 0..(30 * 25) {
+                g.step(&mut s, 1.0 / 60.0);
+                g.step(&mut s, 1.0 / 60.0);
+                let mut c = s.px.clone();
+                draw_pet(&mut c, s.w, s.h, &assets, &g);
+                frames.push(c);
+                let p = &g.pets[0];
+                let feet = p.pos.y + p.size.y;
+                if landed_at.is_none() && p.grounded && !p.climbing && feet < 330.0 {
+                    landed_at = Some(f);
+                }
+                if landed_at.is_some_and(|l| f > l + 75) {
+                    break;
+                }
+            }
+            if landed_at.is_some() {
+                let d = rec_dir("climb");
+                for (i, c) in frames.iter().enumerate() {
+                    save_frame(&d, i, c, s.w, s.h);
+                }
+                eprintln!("climb: seed {seed}, {} frames", frames.len());
+                return;
+            }
+        }
+        panic!("no seed climbed onto a window");
+    }
+
+
+    /// Frames of a part of the mock desktop, with the pet and (optionally) a mouse pointer.
+    struct Rec {
+        crop: (i32, i32, i32, i32),
+        frames: Vec<Vec<u32>>,
+    }
+    impl Rec {
+        fn new(crop: (i32, i32, i32, i32)) -> Rec {
+            Rec { crop, frames: Vec::new() }
+        }
+        fn snap(&mut self, g: &Game, s: &Fake, a: &crate::render::Assets, cursor: Option<Vec2>) {
+            let mut c = s.px.clone();
+            draw_pet(&mut c, s.w, s.h, a, g);
+            if let Some(m) = cursor {
+                // a plain arrow pointer: black outline, white inside
+                const ARROW: [&str; 12] = ["X", "XX", "XOX", "XOOX", "XOOOX", "XOOOOX", "XOOOOOX", "XOOOOOOX", "XOOOXXXX", "XOXOOX", "XX XOOX", "    XX"];
+                for (dy, row) in ARROW.iter().enumerate() {
+                    for (dx, ch) in row.chars().enumerate() {
+                        let (x, y) = (m.x as i32 + dx as i32, m.y as i32 + dy as i32);
+                        if ch != ' ' && x >= 0 && y >= 0 && x < s.w && y < s.h {
+                            c[(y * s.w + x) as usize] = if ch == 'X' { 0 } else { 0x00FFFFFF };
+                        }
+                    }
+                }
+            }
+            let (x0, y0, w, h) = self.crop;
+            let mut out = Vec::with_capacity((w * h) as usize);
+            for y in y0..y0 + h {
+                out.extend_from_slice(&c[(y * s.w + x0) as usize..(y * s.w + x0 + w) as usize]);
+            }
+            self.frames.push(out);
+        }
+        /// Two physics steps of 1/60 s, then a frame (30 frames a second).
+        fn tick(&mut self, g: &mut Game, s: &mut Fake, a: &crate::render::Assets, cursor: Option<Vec2>) {
+            g.step(s, 1.0 / 60.0);
+            g.step(s, 1.0 / 60.0);
+            self.snap(g, s, a, cursor);
+        }
+        fn save(&self, name: &str) {
+            let d = rec_dir(name);
+            for (i, f) in self.frames.iter().enumerate() {
+                save_frame(&d, i, f, self.crop.2, self.crop.3);
+            }
+            eprintln!("{name}: {} frames", self.frames.len());
+        }
+    }
+
+    /// The mock desktop with one pet of the given look standing on the taskbar at `x`.
+    fn rec_scene(look: u8, x: f32) -> (Game, Fake) {
+        let (mut g, mut s) = game(960, 600);
+        let looks = crate::looks::Looks::defaults();
+        let (an, _) = looks.get(look);
+        if an == 1 {
+            let mut acfg = parse_animation(DEFAULT_ANIMATION_BASE);
+            crate::cfg::cat_variant(&mut acfg);
+            let dims = |f: &str| {
+                let (w, h, _) = crate::render::decode_rgba(crate::render::embedded(f, false).unwrap_or_default()).unwrap_or((32, 32, Vec::new()));
+                (w as i32, h as i32)
+            };
+            g.pets[0] = Pet::new(&mut g.sh, &acfg, &dims);
+            g.pets[0].set_paused(&mut g.sh, true);
+        }
+        g.pets[0].style = look;
+        mock_desktop(&mut s);
+        g.pets[0].set_position(v2(x, 450.0));
+        run(&mut g, &mut s, 1.5);
+        (g, s)
+    }
+
+    #[test]
+    #[ignore]
+    fn record_cat_climb() {
+        let assets = crate::render::Assets::load(&crate::looks::Looks::defaults());
+        for seed in 1..80u32 {
+            let (mut g, mut s) = rec_scene(4, 500.0);
+            g.sh.rng = Rng::new(seed * 7121);
+            g.pets[0].set_paused(&mut g.sh, false);
+            g.pets[0].request_plan(false);
+            let mut r = Rec::new((0, 0, 960, 600));
+            let mut landed = None;
+            for f in 0..(30 * 25) {
+                r.tick(&mut g, &mut s, &assets, None);
+                let p = &g.pets[0];
+                if landed.is_none() && p.grounded && !p.climbing && p.pos.y + p.size.y < 330.0 && p.pos.x > 540.0 {
+                    landed = Some(f);
+                }
+                if landed.is_some_and(|l| f > l + 60) {
+                    break;
+                }
+            }
+            if landed.is_some() {
+                return r.save("cat_climb");
+            }
+        }
+        panic!("the cat never climbed the terminal");
+    }
+
+    #[test]
+    #[ignore]
+    fn record_throw() {
+        let assets = crate::render::Assets::load(&crate::looks::Looks::defaults());
+        let (mut g, mut s) = rec_scene(1, 300.0);
+        g.pets[0].set_paused(&mut g.sh, false);
+        if let Some(pn) = g.pets[0].pause_node {
+            g.pets[0].nodes[pn].can_use = true;
+        }
+        let mut r = Rec::new((0, 0, 960, 600));
+        let p = &g.pets[0];
+        let mut c = v2(p.pos.x + p.size.x / 2.0, p.pos.y + p.size.y * 0.6);
+        let target = v2(120.0, -40.0); // where the pointer starts from
+        let mut m = c + target;
+        for _ in 0..20 {
+            m = m + (c - m) * 0.25;
+            r.tick(&mut g, &mut s, &assets, Some(m));
+        }
+        g.sh.left_pressed(c);
+        g.pets[0].left_press_over = true;
+        g.pets[0].left_selected = true;
+        // carry it up and to the right, slowly, then a flick towards the terminal
+        for i in 0..36 {
+            c = c + if i < 30 { v2(2.0, -11.0) } else { v2(26.0, -4.0) };
+            g.sh.cursor_moved(c);
+            r.tick(&mut g, &mut s, &assets, Some(c));
+        }
+        g.sh.left_released();
+        g.pets[0].left_selected = false;
+        g.pets[0].left_press_over = false;
+        g.pets[0].left_release = true;
+        for i in 0..110 {
+            r.tick(&mut g, &mut s, &assets, if i < 20 { Some(c) } else { None });
+        }
+        r.save("throw");
+    }
+
+    #[test]
+    #[ignore]
+    fn record_pet_and_sleep() {
+        let assets = crate::render::Assets::load(&crate::looks::Looks::defaults());
+        // petting: the pointer comes over and clicks; it plays its petted animation with a heart
+        let (mut g, mut s) = rec_scene(0, 482.0);
+        g.pets[0].set_paused(&mut g.sh, false);
+        let p = &g.pets[0];
+        let fox = v2(p.pos.x + p.size.x * 0.55, p.pos.y + p.size.y * 0.55);
+        let crop = ((fox.x as i32 - 140).max(0), 380, 280, 220);
+        let mut r = Rec::new(crop);
+        let mut m = fox + v2(90.0, -50.0);
+        for _ in 0..18 {
+            m = m + (fox - m) * 0.25;
+            r.tick(&mut g, &mut s, &assets, Some(m));
+        }
+        g.pets[0].pet(&mut g.sh);
+        for i in 0..80 {
+            let away = fox + v2(90.0, -50.0) * ((i as f32 - 20.0).max(0.0) / 20.0).min(1.0);
+            r.tick(&mut g, &mut s, &assets, Some(away));
+        }
+        r.save("pet");
+        // sleeping
+        let (mut g, mut s) = rec_scene(5, 500.0);
+        let p = &g.pets[0];
+        let crop = ((p.pos.x as i32 + p.size.x as i32 / 2 - 140).max(0), 380, 280, 220);
+        g.pets[0].set_paused(&mut g.sh, false);
+        g.pets[0].trigger(&mut g.sh, "sleep");
+        let mut r = Rec::new(crop);
+        for _ in 0..90 {
+            r.tick(&mut g, &mut s, &assets, None);
+        }
+        r.save("sleep");
+    }
+
+    #[test]
+    #[ignore]
+    fn record_looks() {
+        let looks = crate::looks::Looks::defaults();
+        let assets = crate::render::Assets::load(&looks);
+        let n = looks.flat().len() as i32;
+        let (cell, h) = (96, 84);
+        let w = cell * n;
+        let d = rec_dir("looks");
+        for f in 0..24usize {
+            let mut c = vec![0x00304A6Eu32; (w * h) as usize];
+            for l in 0..n {
+                let (an, _) = looks.flat()[l as usize];
+                let file = looks.sheet_for(an, "walk.png");
+                let (sw, sh) = crate::render::sheet_size(&file).unwrap();
+                let tiles = sw / sh;
+                let (dw, dh) = (sh * 2, sh * 2);
+                let mut b = vec![0u32; dw * dh];
+                assets.blit(&mut b, dw, dh, &file, tiles, f % tiles, false, None, l as u8);
+                over(&mut c, w, h, l * cell + (cell - dw as i32) / 2, h - 10 - dh as i32, dw as i32, dh as i32, &b);
+            }
+            save_frame(&d, f, &c, w, h);
+        }
+    }
+
     #[test]
     fn size_matches_original() {
         let (g, _) = game(1920, 1080);
